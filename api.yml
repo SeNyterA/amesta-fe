@@ -1,0 +1,4035 @@
+openapi: 3.0.0
+paths:
+  /users/search:
+    get:
+      description: |2-
+
+              Search and filter users with the following features:
+              - Search by keyword (name, email, phone number)
+              - Filter by role (ADMIN, BUYER, SALER - excluding SUPER_ADMIN)
+              - Filter by active status
+              - Results exclude SUPER_ADMIN users
+              - Supports pagination
+
+      operationId: searchUsers
+      parameters:
+        - name: keyword
+          required: false
+          in: query
+          description: Search in name, email, phone
+          schema:
+            example: john
+            type: string
+        - name: role
+          required: false
+          in: query
+          description: Filter by role
+          schema:
+            enum:
+              - ADMIN
+              - BUYER
+              - SALER
+            type: string
+        - name: status
+          required: false
+          in: query
+          description: Filter by user status
+          schema:
+            enum:
+              - Active
+              - InActive
+              - Block
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Page number
+          schema:
+            default: 1
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          description: Items per page
+          schema:
+            default: 20
+            example: 20
+            type: number
+      responses:
+        '200':
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Search users (Admin/Super Admin only)
+      tags:
+        - Users
+  /users/me:
+    get:
+      operationId: getOwnProfile
+      parameters: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSingleResponseDto'
+      security:
+        - bearer: []
+      summary: Get own profile
+      tags:
+        - Users
+    put:
+      description: >-
+        Users can update their own basic information (name, email, phone).
+        Cannot update role, status, or productsAllow.
+      operationId: updateOwnProfile
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserDto'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                        example: 1
+                      email:
+                        type: string
+                        example: user@example.com
+                      name:
+                        type: string
+                        example: John Doe
+                      phone:
+                        type: string
+                        example: '+84901234567'
+                      role:
+                        type: string
+                        enum:
+                          - SUPER_ADMIN
+                          - ADMIN
+                          - BUYER
+                          - SALER
+                      status:
+                        type: string
+                        enum:
+                          - Active
+                          - InActive
+                          - Block
+                      productsAllow:
+                        type: object
+                        nullable: true
+                        description: Product access control (only visible for BUYER role)
+                      updatedAt:
+                        type: string
+                        format: date-time
+        '400':
+          description: Invalid data or email already exists
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3002
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+      security:
+        - bearer: []
+      summary: Update own profile
+      tags:
+        - Users
+  /users/{id}:
+    get:
+      description: >-
+        Retrieve detailed information about a specific user including
+        productsAllow configuration
+      operationId: getUserById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: User ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: User info retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Get user by ID (Admin/Super Admin only)
+      tags:
+        - Users
+    put:
+      description: |-
+        Admin can update user information including:
+            - Basic info: name, email, phone
+            - Role and status
+            - productsAllow (for BUYER role - controls which products they can access)
+            - Password (when set, user status will automatically change to InActive and user must reset password on next login)
+            
+            SUPER_ADMIN can create/update: ADMIN, BUYER, SALER
+            ADMIN can create/update: BUYER, SALER
+      operationId: adminUpdateUser
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: User ID to update
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserDto'
+      responses:
+        '200':
+          description: Update successful
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: number
+                        example: 1
+                      email:
+                        type: string
+                        example: user@example.com
+                      name:
+                        type: string
+                        example: John Doe
+                      phone:
+                        type: string
+                        example: '+84901234567'
+                      role:
+                        type: string
+                        enum:
+                          - SUPER_ADMIN
+                          - ADMIN
+                          - BUYER
+                          - SALER
+                        example: BUYER
+                      status:
+                        type: string
+                        enum:
+                          - Active
+                          - InActive
+                          - Block
+                        example: Active
+                      productsAllow:
+                        type: object
+                        properties:
+                          tags:
+                            type: array
+                            items:
+                              type: number
+                            example:
+                              - 1
+                              - 2
+                              - 3
+                          includeProducts:
+                            type: array
+                            items:
+                              type: number
+                            example:
+                              - 10
+                              - 20
+                          excludeProducts:
+                            type: array
+                            items:
+                              type: number
+                            example:
+                              - 15
+                        nullable: true
+                      updatedAt:
+                        type: string
+                        format: date-time
+        '400':
+          description: Invalid data or email already exists
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3002
+                  message:
+                    type: string
+        '403':
+          description: Cannot update to this role - insufficient permissions
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2002
+                  message:
+                    type: string
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Admin update user info
+      tags:
+        - Users
+  /auth/login:
+    post:
+      description: >-
+        Active users receive access_token. Inactive users receive tempToken to
+        set password.
+      operationId: loginUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    oneOf:
+                      - properties:
+                          access_token:
+                            type: string
+                          user:
+                            type: object
+                            properties:
+                              id:
+                                type: number
+                              email:
+                                type: string
+                              name:
+                                type: string
+                              role:
+                                type: string
+                                enum:
+                                  - SUPER_ADMIN
+                                  - ADMIN
+                                  - BUYER
+                                  - SALER
+                              status:
+                                type: string
+                                enum:
+                                  - Active
+                                  - InActive
+                                  - Block
+                      - properties:
+                          requirePasswordChange:
+                            type: boolean
+                          tempToken:
+                            type: string
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: AUTH_1001
+                  data:
+                    type: object
+      summary: User login
+      tags:
+        - Auth
+  /auth/set-password:
+    post:
+      description: Inactive users use tempToken to set new password and activate account.
+      operationId: setPasswordForInactiveUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPasswordDto'
+      responses:
+        '200':
+          description: Password set successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+        '401':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: AUTH_1002
+                  data:
+                    type: object
+      summary: Set password for inactive user
+      tags:
+        - Auth
+  /auth/create-user:
+    post:
+      description: >-
+        Admin can create BUYER and SALER. Super Admin can create all roles.
+        Created users are inactive by default.
+      operationId: createNewUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserDto'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+        '400':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3002
+                  data:
+                    type: object
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Cannot create this role
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2003
+                  data:
+                    type: object
+      security:
+        - bearer: []
+      summary: Create new user (Admin/Super Admin only)
+      tags:
+        - Auth
+  /auth/change-password:
+    post:
+      description: Active users can change their own password.
+      operationId: changeOwnPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordDto'
+      responses:
+        '200':
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+        '400':
+          description: New password cannot be same as current password
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3004
+                  data:
+                    type: object
+        '401':
+          description: Current password is incorrect
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3003
+                  data:
+                    type: object
+      security:
+        - bearer: []
+      summary: Change own password
+      tags:
+        - Auth
+  /auth/admin/reset-password:
+    post:
+      description: Admin can reset user password and set user to inactive state.
+      operationId: adminResetUserPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminResetPasswordDto'
+      responses:
+        '200':
+          description: Password reset successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+        '400':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: USER_3001
+                  data:
+                    type: object
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Admin reset user password (Admin/Super Admin only)
+      tags:
+        - Auth
+  /products:
+    post:
+      operationId: createProduct
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductDto'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSingleResponseDto'
+        '400':
+          description: Product with this SPU already exists or tags not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Create a new product (Admin/Super Admin only)
+      tags:
+        - Products
+  /products/search/products:
+    get:
+      description: |2-
+
+              Search products with access control (Authentication required):
+              - Admin/Super Admin: Can see all products and filter by any status
+              - Buyer: Can see ACTIVE products (filtered by productsAllow if configured)
+              - Seller: Can see all ACTIVE products (no restrictions)
+              
+              If Buyer has productsAllow configured:
+              - Only see products in specified categories (including child categories)
+              - Plus includeProducts
+              - Minus excludeProducts
+
+      operationId: searchProducts
+      parameters:
+        - name: keyword
+          required: false
+          in: query
+          description: Search in name, description, tag names
+          schema:
+            example: laptop
+            type: string
+        - name: tagIds
+          required: false
+          in: query
+          description: Filter by tag IDs
+          schema:
+            example:
+              - 1
+              - 2
+              - 3
+            type: array
+            items:
+              type: number
+        - name: status
+          required: false
+          in: query
+          description: Filter by status (Admin only)
+          schema:
+            enum:
+              - ACTIVE
+              - INACTIVE
+              - DISCONTINUED
+            type: string
+        - name: sortBy
+          required: false
+          in: query
+          description: 'Sort by: newest, createdAt, salesCount, priceAsc, priceDesc'
+          schema:
+            default: newest
+            type: string
+            enum:
+              - newest
+              - createdAt
+              - salesCount
+              - priceAsc
+              - priceDesc
+        - name: page
+          required: false
+          in: query
+          description: Page number
+          schema:
+            default: 1
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          description: Items per page
+          schema:
+            default: 20
+            example: 20
+            type: number
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListResponseDto'
+        '401':
+          description: Unauthorized - Login required
+      security:
+        - bearer: []
+      summary: Search and filter products (Login required)
+      tags:
+        - Products
+  /products/{id}:
+    get:
+      description: |2-
+
+              Get product details with access control:
+              - Admin/Super Admin: Can view any product
+              - Buyer: Can view ACTIVE products (filtered by productsAllow if configured)
+              - Seller: Cannot access products
+
+      operationId: getProductById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSingleResponseDto'
+        '401':
+          description: Unauthorized - Login required
+        '403':
+          description: Forbidden - No access to this product
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2001
+                  message:
+                    type: string
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6002
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Get a product by ID (Login required)
+      tags:
+        - Products
+    patch:
+      operationId: updateProduct
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductDto'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSingleResponseDto'
+        '400':
+          description: Product with this SPU already exists or tags not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6002
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Update a product (Admin/Super Admin only)
+      tags:
+        - Products
+    delete:
+      operationId: deleteProduct
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product discontinued successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Product discontinued
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6002
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: >-
+        Soft delete a product - sets status to DISCONTINUED (Admin/Super Admin
+        only)
+      tags:
+        - Products
+  /products/{id}/status:
+    patch:
+      operationId: updateProductStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6002
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Update product status (Admin/Super Admin only)
+      tags:
+        - Products
+  /categories:
+    post:
+      operationId: createCategory
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryDto'
+      responses:
+        '201':
+          description: Category created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySingleResponseDto'
+        '400':
+          description: Category already exists or parent not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10002
+                    enum:
+                      - CATEGORY_10002
+                      - CATEGORY_10006
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Create new category (Admin/Super Admin only)
+      tags:
+        - Categories
+    get:
+      operationId: getAllCategories
+      parameters: []
+      responses:
+        '200':
+          description: Categories list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryListResponseDto'
+      summary: Get all categories (Public access)
+      tags:
+        - Categories
+  /categories/{id}:
+    get:
+      operationId: getCategoryById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Category ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Category details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySingleResponseDto'
+        '404':
+          description: Category not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10001
+                  message:
+                    type: string
+      summary: Get category by ID (Public access)
+      tags:
+        - Categories
+    patch:
+      operationId: updateCategory
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Category ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryDto'
+      responses:
+        '200':
+          description: Category updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySingleResponseDto'
+        '400':
+          description: Category name exists or circular reference
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10002
+                    enum:
+                      - CATEGORY_10002
+                      - CATEGORY_10005
+                      - CATEGORY_10006
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Category not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Update category (Admin/Super Admin only)
+      tags:
+        - Categories
+    delete:
+      description: Cannot delete category with children or products
+      operationId: deleteCategory
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Category ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Category deleted successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Category deleted successfully
+        '400':
+          description: Category has children or products
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10003
+                    enum:
+                      - CATEGORY_10003
+                      - CATEGORY_10004
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Category not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: CATEGORY_10001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Delete category (Admin/Super Admin only)
+      tags:
+        - Categories
+  /tags:
+    post:
+      operationId: createTag
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTagDto'
+      responses:
+        '201':
+          description: Tag created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagSingleResponseDto'
+        '400':
+          description: Tag already exists
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: TAG_7002
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Create new tag (Admin/Super Admin only)
+      tags:
+        - Tags
+    get:
+      description: |-
+        Get all tags with access control:
+            - ADMIN/SUPER_ADMIN: Can see all tags
+            - BUYER: Can only see tags associated with products in their allowed categories (productsAllow)
+            - SALER: Cannot access tags
+      operationId: getAllTags
+      parameters: []
+      responses:
+        '200':
+          description: Tags list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Sellers cannot access tags
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Get all tags (Login required)
+      tags:
+        - Tags
+  /tags/{id}:
+    get:
+      description: |-
+        Get tag details with access control:
+            - ADMIN/SUPER_ADMIN: Can view any tag
+            - BUYER: Can only view tags associated with products in their allowed categories
+            - SALER: Cannot access tags
+      operationId: getTagById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Tag ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Tag details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - No access to this tag
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2001
+                  message:
+                    type: string
+        '404':
+          description: Tag not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: TAG_7001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Get tag by ID (Login required)
+      tags:
+        - Tags
+    patch:
+      operationId: updateTag
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Tag ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTagDto'
+      responses:
+        '200':
+          description: Tag updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Tag not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: TAG_7001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Update tag (Admin/Super Admin only)
+      tags:
+        - Tags
+    delete:
+      description: Deletes tag and removes it from all products
+      operationId: deleteTag
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Tag ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tag deleted successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Tag deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Tag not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: TAG_7001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Delete tag (Admin/Super Admin only)
+      tags:
+        - Tags
+  /cart:
+    post:
+      operationId: addProductToCart
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartDto'
+      responses:
+        '201':
+          description: Product added to cart successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartSingleResponseDto'
+        '400':
+          description: Insufficient stock or product not available
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyer access required
+        '404':
+          description: Product or variant not found
+      security:
+        - bearer: []
+      summary: Add product to cart (Buyer only)
+      tags:
+        - Cart
+    get:
+      description: Get current user's cart items with full product details including tags
+      operationId: getUserCart
+      parameters: []
+      responses:
+        '200':
+          description: Cart retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyer access required
+      security:
+        - bearer: []
+      summary: Get own cart (Buyer only)
+      tags:
+        - Cart
+    delete:
+      description: User can clear their entire cart
+      operationId: clearCart
+      parameters: []
+      responses:
+        '200':
+          description: Cart cleared successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Cart cleared
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyer access required
+      security:
+        - bearer: []
+      summary: Clear entire cart (Buyer only)
+      tags:
+        - Cart
+  /cart/admin/user/{userId}:
+    get:
+      description: Admin can view any user's cart items with full product details
+      operationId: adminGetUserCart
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          description: User ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Cart retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+      security:
+        - bearer: []
+      summary: Admin get user cart (Admin/Super Admin only)
+      tags:
+        - Cart
+    delete:
+      description: Admin can clear any user's cart
+      operationId: adminClearUserCart
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          description: User ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Cart cleared successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Cart cleared
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+      security:
+        - bearer: []
+      summary: Admin clear user cart (Admin/Super Admin only)
+      tags:
+        - Cart
+  /cart/{id}:
+    patch:
+      description: User can update their own cart item quantity
+      operationId: updateCartItemQuantity
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Cart item ID
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemDto'
+      responses:
+        '200':
+          description: Cart item updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartSingleResponseDto'
+        '400':
+          description: Insufficient stock
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyer access required
+        '404':
+          description: Cart item or variant not found
+      security:
+        - bearer: []
+      summary: Update cart item quantity (Buyer only)
+      tags:
+        - Cart
+    delete:
+      description: User can remove their own cart item
+      operationId: removeCartItem
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Cart item ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Cart item removed successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Cart item removed
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyer access required
+        '404':
+          description: Cart item not found
+      security:
+        - bearer: []
+      summary: Remove item from cart (Buyer only)
+      tags:
+        - Cart
+  /cart/admin/item/{id}:
+    patch:
+      description: Admin can update any cart item quantity
+      operationId: adminUpdateCartItemQuantity
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Cart item ID
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemDto'
+      responses:
+        '200':
+          description: Cart item updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartSingleResponseDto'
+        '400':
+          description: Insufficient stock
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '404':
+          description: Cart item or variant not found
+      security:
+        - bearer: []
+      summary: Admin update cart item quantity (Admin/Super Admin only)
+      tags:
+        - Cart
+    delete:
+      description: Admin can remove any cart item
+      operationId: adminRemoveCartItem
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Cart item ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Cart item removed successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Cart item removed
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '404':
+          description: Cart item not found
+      security:
+        - bearer: []
+      summary: Admin remove cart item (Admin/Super Admin only)
+      tags:
+        - Cart
+  /order/checkout:
+    post:
+      description: >-
+        Create an order from cart items. If cartItemIds is empty, all items in
+        the cart will be checked out.
+      operationId: checkoutOrder
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutDto'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSingleResponseDto'
+        '400':
+          description: Cart empty or insufficient stock
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Variant not found
+      security:
+        - bearer: []
+      summary: Checkout cart and create order (Buyer only)
+      tags:
+        - Orders
+  /order:
+    get:
+      operationId: getMyOrders
+      parameters: []
+      responses:
+        '200':
+          description: Orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+      security:
+        - bearer: []
+      summary: Get my orders (Buyer only)
+      tags:
+        - Orders
+  /order/admin/all:
+    get:
+      operationId: getAllOrdersAdmin
+      parameters: []
+      responses:
+        '200':
+          description: Orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Get all orders (Admin/Super Admin only)
+      tags:
+        - Orders
+  /order/{id}/update:
+    patch:
+      operationId: adminUpdateOrderItems
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Order ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateOrderDto'
+      responses:
+        '200':
+          description: Order updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSingleResponseDto'
+        '400':
+          description: Order cannot be modified or insufficient stock
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Order/Product/Variant not found
+      security:
+        - bearer: []
+      summary: Admin update order items (add/remove/update)
+      tags:
+        - Orders
+  /order/{id}/accept:
+    patch:
+      operationId: acceptOrder
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Order ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order accepted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSingleResponseDto'
+        '400':
+          description: Order already confirmed or invalid status
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+        '404':
+          description: Order not found
+      security:
+        - bearer: []
+      summary: Admin accept order (PENDING -> CONFIRMED)
+      tags:
+        - Orders
+  /upload/image:
+    post:
+      description: >-
+        Upload a single image to Cloudflare R2. Image will be automatically
+        resized to 1000x1000 and converted to JPEG format with 80% quality for
+        optimal file size and quality. Only ADMIN and SUPER_ADMIN can upload.
+      operationId: uploadSingleImage
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >-
+                    Image file (jpg, jpeg, png, gif, webp) - Max 10MB. Will be
+                    resized to 1000x1000 and converted to JPEG format.
+      responses:
+        '201':
+          description: Image uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        example: >-
+                          https://your-bucket.your-domain.com/1697804234567-a3f2g1.avif
+                        description: Public URL of the uploaded image in JPEG format
+                      key:
+                        type: string
+                        example: 1697804234567-a3f2g1.avif
+                        description: Storage key/filename of the image
+        '400':
+          description: Bad request - Invalid file type or no file provided
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin only
+      security:
+        - bearer: []
+      summary: Upload single image (Admin/Super Admin only)
+      tags:
+        - Upload
+  /upload/images:
+    post:
+      description: >-
+        Upload multiple images to Cloudflare R2 (max 10). All images will be
+        automatically resized to 1000x1000 and converted to JPEG format with 80%
+        quality for optimal file size and quality. Only ADMIN and SUPER_ADMIN
+        can upload.
+      operationId: uploadMultipleImages
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - files
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: >-
+                    Image files (jpg, jpeg, png, gif, webp) - Max 10MB each, max
+                    10 files. Will be resized to 1000x1000 and converted to JPEG
+                    format.
+      responses:
+        '201':
+          description: Images uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        url:
+                          type: string
+                          example: >-
+                            https://your-bucket.your-domain.com/1697804234567-a3f2g1.avif
+                          description: Public URL of the uploaded image in JPEG format
+                        key:
+                          type: string
+                          example: 1697804234567-a3f2g1.avif
+                          description: Storage key/filename of the image
+        '400':
+          description: Bad request - Invalid file type or no files provided
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin only
+      security:
+        - bearer: []
+      summary: Upload multiple images (Admin/Super Admin only)
+      tags:
+        - Upload
+  /upload/{key}:
+    delete:
+      description: Delete an image from Cloudflare R2 by its key.
+      operationId: deleteImage
+      parameters:
+        - name: key
+          required: true
+          in: path
+          description: Image key/filename to delete
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Image deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Image deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - insufficient permissions
+      security:
+        - bearer: []
+      summary: Delete image (Admin/Super Admin only)
+      tags:
+        - Upload
+  /wishlist:
+    get:
+      description: |-
+        Get current user's wishlist with full product details including tags.
+            - For BUYER: Only shows products they have access to (based on productsAllow)
+            - Products are filtered by access control and only ACTIVE products are shown
+      operationId: getUserWishlist
+      parameters: []
+      responses:
+        '200':
+          description: Wishlist retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistListResponseDto'
+        '401':
+          description: Unauthorized
+      security:
+        - bearer: []
+      summary: Get user wishlist
+      tags:
+        - Wishlist
+  /wishlist/toggle:
+    post:
+      description: |-
+        Add or remove product from wishlist (toggle functionality):
+            - If product is already in wishlist → Remove it (returns added: false)
+            - If product is not in wishlist → Add it (returns added: true)
+            - For BUYER: Only products they have access to can be added
+            - SALER: Cannot access wishlist
+            - Automatic access control based on productsAllow for BUYER
+      operationId: toggleWishlist
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToggleWishlistDto'
+      responses:
+        '200':
+          description: Product toggled in wishlist successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistToggleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - No access to this product
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PERM_2004
+                  message:
+                    type: string
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Toggle product in wishlist
+      tags:
+        - Wishlist
+  /supply-posts:
+    post:
+      description: |-
+        Create a new supply request post to list items needed from suppliers.
+            - Posts are visible to SALER users
+            - BUYER users cannot see these posts
+            - Description is stored in both HTML format (for display) and plain text (for search)
+      operationId: createSupplyPost
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupplyPostDto'
+      responses:
+        '201':
+          description: Supply post created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyPostSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+      security:
+        - bearer: []
+      summary: Create supply request post (Admin/Super Admin only)
+      tags:
+        - Supply Posts
+  /supply-posts/search:
+    get:
+      description: |-
+        Search and filter supply request posts:
+            - **ADMIN/SUPER_ADMIN**: Can see all posts and filter by status (ACTIVE, INACTIVE, CLOSED)
+            - **SALER**: Can only see ACTIVE posts (no status filter available)
+            - **BUYER**: Cannot access this endpoint
+            - Search by keyword in title and description (plain text)
+      operationId: searchSupplyPosts
+      parameters:
+        - name: keyword
+          required: false
+          in: query
+          description: Search in title and description
+          schema:
+            example: electronic
+            type: string
+        - name: status
+          required: false
+          in: query
+          description: Filter by status (Admin only)
+          schema:
+            enum:
+              - ACTIVE
+              - INACTIVE
+              - CLOSED
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Page number
+          schema:
+            default: 1
+            example: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          description: Items per page
+          schema:
+            default: 20
+            example: 20
+            type: number
+      responses:
+        '200':
+          description: Supply posts retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyPostListResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyers cannot access
+      security:
+        - bearer: []
+      summary: Search supply posts (Admin/Seller only)
+      tags:
+        - Supply Posts
+  /supply-posts/{id}:
+    get:
+      description: >-
+        Get detailed information about a specific supply request post with like
+        status
+      operationId: getSupplyPostById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Supply post ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Supply post retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyPostSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Buyers cannot access
+        '404':
+          description: Supply post not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Get supply post by ID (Admin/Seller only)
+      tags:
+        - Supply Posts
+    patch:
+      description: |-
+        Update supply post details including status.
+            - Admin can hide posts by setting status to INACTIVE or CLOSED
+            - All fields are optional
+      operationId: updateSupplyPost
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Supply post ID
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSupplyPostDto'
+      responses:
+        '200':
+          description: Supply post updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyPostSingleResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '404':
+          description: Supply post not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Update supply post (Admin/Super Admin only)
+      tags:
+        - Supply Posts
+    delete:
+      description: Permanently delete a supply post and all its likes
+      operationId: deleteSupplyPost
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Supply post ID
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Supply post deleted successfully
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: SUCCESS
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Supply post deleted successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+        '404':
+          description: Supply post not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Delete supply post (Admin/Super Admin only)
+      tags:
+        - Supply Posts
+  /supply-posts/toggle-like:
+    post:
+      description: |-
+        Like or unlike a supply post (toggle functionality):
+            - If post is already liked → Unlike it (returns liked: false)
+            - If post is not liked → Like it (returns liked: true)
+            - Only SALER can like posts
+      operationId: toggleLikeSupplyPost
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToggleLikeDto'
+      responses:
+        '200':
+          description: Like toggled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToggleLikeResponseDto'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Only sellers can like
+        '404':
+          description: Supply post not found
+          content:
+            application/json:
+              schema:
+                properties:
+                  code:
+                    type: string
+                    example: PROD_6001
+                  message:
+                    type: string
+      security:
+        - bearer: []
+      summary: Toggle like on supply post (Seller only)
+      tags:
+        - Supply Posts
+info:
+  title: Warehouse Management Shop API
+  description: >-
+
+    # Warehouse Management Shop API Documentation
+
+
+    Complete API documentation for warehouse and e-commerce management system.
+
+
+    ## Role-based Access Control (RBAC)
+
+
+    ### User Roles:
+
+    - **SUPER_ADMIN**: Full system access. Can create/manage ADMIN, BUYER, SALER
+    users
+
+    - **ADMIN**: Can create/manage BUYER and SALER users, manage products,
+    categories, tags, orders, and carts
+
+    - **BUYER**: Can browse allowed products, manage own cart, create orders
+
+    - **SALER**: Warehouse suppliers - cannot access products/tags/cart (limited
+    access)
+
+
+    ### User Status:
+
+    - **Active**: User can login normally
+
+    - **InActive**: User must set new password on next login (receives
+    tempToken)
+
+    - **Block**: User account is blocked
+
+
+    ## Key Features:
+
+
+    ### User Management
+
+    - Users can update their own basic info (name, email, phone)
+
+    - Admins can manage users including role, status, password, and
+    productsAllow
+
+    - When admin resets a user's password, user status automatically changes to
+    InActive
+
+    - InActive users receive a tempToken on login to set their new password
+
+
+    ### Product Access Control (BUYER)
+
+    Products access is controlled via **productsAllow** field:
+
+    ```json
+
+    {
+      "categories": [1, 2, 3],        // Category IDs (includes all descendant categories)
+      "includeProducts": [10, 20],    // Explicitly included product IDs
+      "excludeProducts": [15]         // Excluded product IDs (highest priority)
+    }
+
+    ```
+
+    **Formula**: (Products in categories + includeProducts) - excludeProducts
+
+
+    ### Category Hierarchy
+
+    Categories are organized in a tree structure with path format:
+
+    - **Root category**: path = "1"
+
+    - **Child category**: path = "1.2"
+
+    - **Grandchild category**: path = "1.2.3"
+
+    - **Great-grandchild**: path = "1.2.3.4"
+
+
+    When a buyer has access to a category, they automatically have access to all
+    descendant categories.
+
+
+    ### Order Flow
+
+    1. Buyer adds products to cart (variant SKU is the key)
+
+    2. Buyer creates order from cart (stock is reduced)
+
+    3. Admin can edit order items (quantity cannot exceed cart quantity +
+    current stock)
+
+    4. Admin confirms order (status: PENDING → CONFIRMED)
+
+    5. Buyer proceeds with payment
+
+    6. Further processing...
+
+
+    ### Image Upload
+
+    - All images are converted to **AVIF format** with 80% quality
+
+    - Optimized for web delivery via Cloudflare R2
+
+
+    ## Error Codes
+
+
+    All errors follow a consistent format with specific error codes:
+
+    - **1xxx**: Authentication errors
+
+    - **2xxx**: Permission errors
+
+    - **3xxx**: User errors
+
+    - **4xxx**: Validation errors
+
+    - **5xxx**: Server errors
+
+    - **6xxx**: Product errors
+
+    - **7xxx**: Tag errors
+
+    - **8xxx**: Cart errors
+
+    - **9xxx**: Order errors
+
+    - **10xxx**: Category errors
+
+    - **11xxx**: Supply Post errors
+
+    - **12xxx**: Wishlist errors
+
+  version: 1.0.0
+  contact: {}
+tags:
+  - name: Auth
+    description: >-
+      Authentication and Authorization - Login, password management, user
+      creation
+  - name: Users
+    description: User Management - Profile, search, admin operations
+  - name: Products
+    description: Product Management - CRUD operations with role-based access control
+  - name: Categories
+    description: >-
+      Category Management - Hierarchical category tree management (root to 4
+      levels deep)
+  - name: Tags
+    description: Tag Management - Product categorization and filtering
+  - name: Wishlist
+    description: Wishlist - Manage favorite products with access control
+  - name: Cart
+    description: Shopping Cart - Manage cart items, admin can edit any user cart
+  - name: Orders
+    description: Order Management - Checkout, order tracking, admin operations
+  - name: Supply Posts
+    description: Supply Request Posts - Admin posts for suppliers (SALER only)
+  - name: Upload
+    description: Image Upload - Upload images to R2 storage (converted to AVIF)
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+      description: Enter your JWT token
+  schemas:
+    UserResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        email:
+          type: string
+          example: user@example.com
+        name:
+          type: object
+          example: John Doe
+          nullable: true
+        phone:
+          type: object
+          example: '0912345678'
+          nullable: true
+        role:
+          type: string
+          enum:
+            - SUPER_ADMIN
+            - ADMIN
+            - BUYER
+            - SALER
+          example: BUYER
+        status:
+          type: string
+          enum:
+            - Active
+            - InActive
+            - Block
+          example: Active
+        createdBy:
+          type: object
+          example: 1
+          nullable: true
+        productsAllow:
+          type: object
+          nullable: true
+          example:
+            tags:
+              - 1
+              - 2
+              - 3
+            includeProducts:
+              - 10
+              - 20
+            excludeProducts:
+              - 5
+              - 15
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - email
+        - name
+        - phone
+        - role
+        - status
+        - createdBy
+        - productsAllow
+        - createdAt
+        - updatedAt
+    PaginationDto:
+      type: object
+      properties:
+        page:
+          type: number
+          example: 1
+        limit:
+          type: number
+          example: 10
+        total:
+          type: number
+          example: 100
+        totalPages:
+          type: number
+          example: 10
+      required:
+        - page
+        - limit
+        - total
+        - totalPages
+    UserListDataDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponseDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationDto'
+      required:
+        - data
+        - pagination
+    UserListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/UserListDataDto'
+      required:
+        - code
+        - data
+    UserSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/UserResponseDto'
+      required:
+        - code
+        - data
+    UpdateUserDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: User name
+          example: John Doe
+        email:
+          type: string
+          description: User email
+          example: user@example.com
+        phone:
+          type: string
+          description: User phone number
+          example: '+84901234567'
+    ProductsAllowDto:
+      type: object
+      properties:
+        tags:
+          description: Allowed tag IDs - Products with these tags are accessible
+          example:
+            - 1
+            - 2
+            - 3
+          type: array
+          items:
+            type: number
+        includeProducts:
+          description: >-
+            Specifically included product IDs - These products are always
+            accessible
+          example:
+            - 10
+            - 20
+            - 30
+          type: array
+          items:
+            type: number
+        excludeProducts:
+          description: >-
+            Excluded product IDs - These products are never accessible even if
+            they match tags or includeProducts
+          example:
+            - 15
+            - 25
+          type: array
+          items:
+            type: number
+    AdminUpdateUserDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: User name
+          example: John Doe
+        email:
+          type: string
+          description: User email
+          example: user@example.com
+        phone:
+          type: string
+          description: User phone number
+          example: '+84901234567'
+        role:
+          type: string
+          description: User role (admin only)
+          enum:
+            - SUPER_ADMIN
+            - ADMIN
+            - BUYER
+            - SALER
+          example: BUYER
+        status:
+          type: string
+          description: User status (admin only)
+          enum:
+            - Active
+            - InActive
+            - Block
+          example: Active
+        productsAllow:
+          description: >-
+            Products access control for BUYER role. Defines which products the
+            buyer can access. Formula: (products in tags + includeProducts) -
+            excludeProducts
+          allOf:
+            - $ref: '#/components/schemas/ProductsAllowDto'
+        password:
+          type: string
+          description: >-
+            New password for user (admin only). When set, user status will be
+            changed to InActive and user must set new password on next login.
+          example: TempPassword123
+          minLength: 6
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          example: user@example.com
+          description: Login email
+        password:
+          type: string
+          example: password123
+          description: Password
+      required:
+        - email
+        - password
+    SetPasswordDto:
+      type: object
+      properties:
+        token:
+          type: string
+          example: temp_token_here
+          description: Temporary token received on first login
+        newPassword:
+          type: string
+          example: newPassword123
+          description: New password (minimum 6 characters)
+      required:
+        - token
+        - newPassword
+    CreateUserDto:
+      type: object
+      properties:
+        email:
+          type: string
+          description: User email
+          example: user@example.com
+        name:
+          type: string
+          description: User name
+          example: John Doe
+        password:
+          type: string
+          description: Default password
+          example: DefaultPassword123
+          minLength: 6
+        role:
+          type: string
+          description: User role
+          enum:
+            - SUPER_ADMIN
+            - ADMIN
+            - BUYER
+            - SALER
+          example: BUYER
+      required:
+        - email
+        - password
+        - role
+    ChangePasswordDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          example: oldPassword123
+          description: Current password
+        newPassword:
+          type: string
+          example: newPassword123
+          description: New password (minimum 6 characters)
+      required:
+        - currentPassword
+        - newPassword
+    AdminResetPasswordDto:
+      type: object
+      properties:
+        userEmail:
+          type: string
+          example: user@example.com
+          description: Email of the user to reset password
+      required:
+        - userEmail
+    ProductVariantDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Variant name
+          example: Red - Large
+        sku:
+          type: string
+          description: Variant SKU
+          example: PROD-001-RED-L
+        units:
+          type: string
+          description: Variant units
+          example: pcs
+        price:
+          type: number
+          description: Variant price
+          example: 99.99
+        images:
+          description: Variant images
+          example:
+            - https://example.com/image1.jpg
+          type: array
+          items:
+            type: string
+        stock:
+          type: number
+          description: Variant stock quantity
+          example: 100
+      required:
+        - name
+        - sku
+        - units
+        - price
+        - images
+        - stock
+    CreateProductDto:
+      type: object
+      properties:
+        spu:
+          type: string
+          description: Product SPU (unique identifier)
+          example: PROD-001
+        name:
+          type: string
+          description: Product name
+          example: T-Shirt
+        description:
+          type: string
+          description: Product description
+          example: High quality cotton t-shirt
+        price:
+          type: number
+          description: Base price
+          example: 29.99
+        variants:
+          description: Product variants
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariantDto'
+        tagIds:
+          description: Tag IDs to associate with product
+          example:
+            - 1
+            - 2
+            - 3
+          type: array
+          items:
+            type: number
+      required:
+        - spu
+        - name
+        - price
+        - variants
+        - tagIds
+    TagDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        name:
+          type: string
+          example: Electronics
+        slug:
+          type: string
+          example: electronics
+        color:
+          type: object
+          example: '#3B82F6'
+          nullable: true
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - name
+        - slug
+        - color
+        - createdAt
+        - updatedAt
+    ProductTagWithTagDto:
+      type: object
+      properties:
+        productId:
+          type: number
+          example: 1
+        tagId:
+          type: number
+          example: 1
+        tag:
+          $ref: '#/components/schemas/TagDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - productId
+        - tagId
+        - tag
+        - createdAt
+        - updatedAt
+    ProductResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        spu:
+          type: string
+          example: PROD-001
+        name:
+          type: string
+          example: T-Shirt
+        description:
+          type: object
+          example: High quality cotton t-shirt
+          nullable: true
+        price:
+          type: number
+          example: 29.99
+        totalStock:
+          type: number
+          example: 150
+        variants:
+          type: object
+          nullable: true
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - DISCONTINUED
+          example: ACTIVE
+        productTags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductTagWithTagDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - spu
+        - name
+        - description
+        - price
+        - totalStock
+        - variants
+        - status
+        - productTags
+        - createdAt
+        - updatedAt
+    ProductSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/ProductResponseDto'
+      required:
+        - code
+        - data
+    ProductListDataDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResponseDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationDto'
+      required:
+        - data
+        - pagination
+    ProductListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/ProductListDataDto'
+      required:
+        - code
+        - data
+    UpdateProductDto:
+      type: object
+      properties:
+        spu:
+          type: string
+          description: Product SPU (unique identifier)
+          example: PROD-001
+        name:
+          type: string
+          description: Product name
+          example: T-Shirt
+        description:
+          type: string
+          description: Product description
+          example: High quality cotton t-shirt
+        price:
+          type: number
+          description: Base price
+          example: 29.99
+        variants:
+          description: Product variants
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariantDto'
+        tagIds:
+          description: Tag IDs to associate with product
+          example:
+            - 1
+            - 2
+            - 3
+          type: array
+          items:
+            type: number
+    CreateCategoryDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Category name
+          example: Electronics
+        description:
+          type: string
+          description: Category description
+          example: Electronic devices and gadgets
+        parentId:
+          type: number
+          description: Parent category ID
+          example: 1
+      required:
+        - name
+    CategoryResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        name:
+          type: string
+          example: Electronics
+        description:
+          type: object
+          example: Electronic devices and gadgets
+          nullable: true
+        parentId:
+          type: object
+          example: 1
+          nullable: true
+        path:
+          type: object
+          example: 1.2.3
+          description: Path of category IDs from root (dot-separated string)
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - parentId
+        - path
+        - createdAt
+        - updatedAt
+    CategorySingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          example:
+            id: 1
+            name: Electronics
+            description: Electronic devices
+            parentId: null
+            path: '1'
+            createdAt: '2024-01-01T00:00:00.000Z'
+            updatedAt: '2024-01-01T00:00:00.000Z'
+          allOf:
+            - $ref: '#/components/schemas/CategoryResponseDto'
+      required:
+        - code
+        - data
+    CategoryListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          example:
+            - id: 1
+              name: Electronics
+              description: Electronic devices
+              parentId: null
+              path: '1'
+              createdAt: '2024-01-01T00:00:00.000Z'
+              updatedAt: '2024-01-01T00:00:00.000Z'
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryResponseDto'
+      required:
+        - code
+        - data
+    UpdateCategoryDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Category name
+          example: Electronics
+        description:
+          type: string
+          description: Category description
+          example: Electronic devices and gadgets
+        parentId:
+          type: number
+          description: Parent category ID
+          example: 1
+    CreateTagDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Tag name
+          example: Electronics
+        slug:
+          type: string
+          description: Tag slug (URL-friendly)
+          example: electronics
+        color:
+          type: string
+          description: Tag color (hex code)
+          example: '#FF5733'
+      required:
+        - name
+        - slug
+    ProductSummaryDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        spu:
+          type: string
+          example: PROD-001
+        name:
+          type: string
+          example: T-Shirt
+        price:
+          type: number
+          example: 29.99
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - DISCONTINUED
+          example: ACTIVE
+      required:
+        - id
+        - spu
+        - name
+        - price
+        - status
+    ProductTagWithProductDto:
+      type: object
+      properties:
+        productId:
+          type: number
+          example: 1
+        tagId:
+          type: number
+          example: 1
+        product:
+          $ref: '#/components/schemas/ProductSummaryDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - productId
+        - tagId
+        - product
+        - createdAt
+        - updatedAt
+    TagDetailResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        name:
+          type: string
+          example: Electronics
+        slug:
+          type: string
+          example: electronics
+        color:
+          type: object
+          example: '#3B82F6'
+          nullable: true
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        _count:
+          type: object
+          example:
+            productTags: 5
+        productTags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductTagWithProductDto'
+      required:
+        - id
+        - name
+        - slug
+        - color
+        - createdAt
+        - updatedAt
+        - _count
+        - productTags
+    TagSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          example:
+            id: 1
+            name: Electronics
+            slug: electronics
+            color: '#3B82F6'
+            productTags:
+              - productId: 1
+                tagId: 1
+                product:
+                  id: 1
+                  spu: PROD-001
+                  name: T-Shirt
+                  price: 29.99
+                  status: ACTIVE
+                createdAt: '2024-01-01T00:00:00.000Z'
+                updatedAt: '2024-01-01T00:00:00.000Z'
+            createdAt: '2024-01-01T00:00:00.000Z'
+            updatedAt: '2024-01-01T00:00:00.000Z'
+          allOf:
+            - $ref: '#/components/schemas/TagDetailResponseDto'
+      required:
+        - code
+        - data
+    TagResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        name:
+          type: string
+          example: Electronics
+        slug:
+          type: string
+          example: electronics
+        color:
+          type: object
+          example: '#3B82F6'
+          nullable: true
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        _count:
+          type: object
+          example:
+            productTags: 5
+      required:
+        - id
+        - name
+        - slug
+        - color
+        - createdAt
+        - updatedAt
+        - _count
+    TagListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          example:
+            - id: 1
+              name: Electronics
+              slug: electronics
+              color: '#3B82F6'
+              _count:
+                productTags: 5
+              createdAt: '2024-01-01T00:00:00.000Z'
+              updatedAt: '2024-01-01T00:00:00.000Z'
+          type: array
+          items:
+            $ref: '#/components/schemas/TagResponseDto'
+      required:
+        - code
+        - data
+    UpdateTagDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Tag name
+          example: Electronics
+        slug:
+          type: string
+          description: Tag slug (URL-friendly)
+          example: electronics
+        color:
+          type: string
+          description: Tag color (hex code)
+          example: '#FF5733'
+    AddToCartDto:
+      type: object
+      properties:
+        productId:
+          type: number
+          description: Product ID
+          example: 1
+        sku:
+          type: string
+          description: Product variant SKU
+          example: PROD-001-RED-L
+        quantity:
+          type: number
+          description: Quantity to add
+          example: 2
+      required:
+        - productId
+        - sku
+        - quantity
+    CartItemResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        userId:
+          type: number
+          example: 1
+        productId:
+          type: number
+          example: 1
+        sku:
+          type: string
+          example: PROD-001-RED-L
+        quantity:
+          type: number
+          example: 2
+        product:
+          $ref: '#/components/schemas/ProductResponseDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - userId
+        - productId
+        - sku
+        - quantity
+        - product
+        - createdAt
+        - updatedAt
+    CartSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/CartItemResponseDto'
+      required:
+        - code
+        - data
+    CartListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          example:
+            - id: 1
+              userId: 1
+              productId: 1
+              sku: PROD-001-RED-L
+              quantity: 2
+              product:
+                id: 1
+                spu: PROD-001
+                name: T-Shirt
+                price: 29.99
+                totalStock: 100
+                variants: null
+                status: ACTIVE
+                productTags:
+                  - productId: 1
+                    tagId: 1
+                    tag:
+                      id: 1
+                      name: Electronics
+                      slug: electronics
+                      color: '#3B82F6'
+                      createdAt: '2024-01-01T00:00:00.000Z'
+                      updatedAt: '2024-01-01T00:00:00.000Z'
+                    createdAt: '2024-01-01T00:00:00.000Z'
+                    updatedAt: '2024-01-01T00:00:00.000Z'
+                createdAt: '2024-01-01T00:00:00.000Z'
+                updatedAt: '2024-01-01T00:00:00.000Z'
+              createdAt: '2024-01-01T00:00:00.000Z'
+              updatedAt: '2024-01-01T00:00:00.000Z'
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemResponseDto'
+      required:
+        - code
+        - data
+    UpdateCartItemDto:
+      type: object
+      properties:
+        quantity:
+          type: number
+          description: New quantity
+          example: 5
+      required:
+        - quantity
+    CheckoutDto:
+      type: object
+      properties:
+        cartItemIds:
+          description: >-
+            Optional: Specific cart item IDs to checkout. If empty, checkout all
+            cart items
+          example:
+            - 1
+            - 2
+            - 3
+          type: array
+          items:
+            type: number
+        shippingAddress:
+          type: object
+          description: Shipping address for the order
+          example:
+            street: 123 Main Street
+            city: Hanoi
+            district: Cau Giay
+            ward: Dich Vong
+            country: Vietnam
+            zipCode: '100000'
+            phone: '+84901234567'
+            recipientName: John Doe
+        paymentMethod:
+          type: string
+          description: Payment method
+          example: COD
+        notes:
+          type: string
+          description: Additional notes for the order
+          example: Please deliver in the morning
+    ProductBasicDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        spu:
+          type: string
+          example: PROD-001
+        name:
+          type: string
+          example: T-Shirt
+        description:
+          type: object
+          example: High quality cotton t-shirt
+          nullable: true
+        price:
+          type: number
+          example: 29.99
+        totalStock:
+          type: number
+          example: 150
+        variants:
+          type: object
+          nullable: true
+        status:
+          type: string
+          example: ACTIVE
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - DISCONTINUED
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - spu
+        - name
+        - description
+        - price
+        - totalStock
+        - variants
+        - status
+        - createdAt
+        - updatedAt
+    OrderItemWithProductDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        sku:
+          type: string
+          example: PROD-001-RED-L
+        quantity:
+          type: number
+          example: 2
+        unitPrice:
+          type: number
+          example: 29.99
+        totalPrice:
+          type: number
+          example: 59.98
+        productSnapshot:
+          type: object
+          nullable: true
+        product:
+          $ref: '#/components/schemas/ProductBasicDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - sku
+        - quantity
+        - unitPrice
+        - totalPrice
+        - productSnapshot
+        - product
+        - createdAt
+        - updatedAt
+    OrderUserDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        email:
+          type: object
+          example: john.doe@example.com
+          nullable: true
+        name:
+          type: object
+          example: John Doe
+          nullable: true
+        phone:
+          type: object
+          example: '+1234567890'
+          nullable: true
+      required:
+        - id
+        - email
+        - name
+        - phone
+    OrderResponseDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        orderNumber:
+          type: string
+          example: ORD-1712345678901-5
+        status:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - PROCESSING
+            - SHIPPED
+            - DELIVERED
+            - CANCELLED
+            - REFUNDED
+        paymentStatus:
+          type: string
+          enum:
+            - PENDING
+            - PAID
+            - FAILED
+            - REFUNDED
+        totalAmount:
+          type: number
+          example: 120.5
+        shippingFee:
+          type: number
+          example: 0
+        taxAmount:
+          type: number
+          example: 0
+        discountAmount:
+          type: number
+          example: 0
+        finalAmount:
+          type: number
+          example: 120.5
+        shippingAddress:
+          type: object
+          nullable: true
+        paymentMethod:
+          type: object
+          example: COD
+          nullable: true
+        notes:
+          type: object
+          example: Please deliver between 9am-6pm
+          nullable: true
+        orderItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemWithProductDto'
+        user:
+          $ref: '#/components/schemas/OrderUserDto'
+        createdAt:
+          format: date-time
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentStatus
+        - totalAmount
+        - shippingFee
+        - taxAmount
+        - discountAmount
+        - finalAmount
+        - shippingAddress
+        - paymentMethod
+        - notes
+        - orderItems
+        - createdAt
+        - updatedAt
+    OrderSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/OrderResponseDto'
+      required:
+        - code
+        - data
+    OrderListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderResponseDto'
+      required:
+        - code
+        - data
+    UpdateOrderItemDto:
+      type: object
+      properties:
+        productId:
+          type: number
+          description: Product ID
+        sku:
+          type: string
+          description: Product SKU
+        quantity:
+          type: number
+          description: Quantity to order
+        unitPrice:
+          type: number
+          description: Unit price
+      required:
+        - productId
+        - sku
+        - quantity
+        - unitPrice
+    AdminUpdateOrderDto:
+      type: object
+      properties:
+        orderItems:
+          description: List of order items to update
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateOrderItemDto'
+      required:
+        - orderItems
+    ProductTagDto:
+      type: object
+      properties:
+        tagId:
+          type: number
+          example: 1
+        tag:
+          type: object
+          properties:
+            id:
+              type: number
+              example: 1
+            name:
+              type: string
+              example: Electronics
+            slug:
+              type: string
+              example: electronics
+            color:
+              type: string
+              example: '#FF5733'
+              nullable: true
+      required:
+        - tagId
+        - tag
+    WishlistProductDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        spu:
+          type: string
+          example: PROD-001
+        name:
+          type: string
+          example: Wireless Headphones
+        description:
+          type: object
+          example: High quality wireless headphones
+          nullable: true
+        price:
+          type: number
+          example: 99.99
+        totalStock:
+          type: number
+          example: 100
+        variants:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                example: Black
+              sku:
+                type: string
+                example: PROD-001-BLK
+              units:
+                type: string
+                example: pcs
+              price:
+                type: number
+                example: 99.99
+              images:
+                type: array
+                items:
+                  type: string
+                example:
+                  - https://example.com/img.avif
+              stock:
+                type: number
+                example: 50
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - DISCONTINUED
+          example: ACTIVE
+        productTags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductTagDto'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - spu
+        - name
+        - description
+        - price
+        - totalStock
+        - variants
+        - status
+        - productTags
+        - createdAt
+        - updatedAt
+    WishlistItemDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        userId:
+          type: number
+          example: 1
+        productId:
+          type: number
+          example: 1
+        product:
+          $ref: '#/components/schemas/WishlistProductDto'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - productId
+        - product
+        - createdAt
+        - updatedAt
+    WishlistListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          description: Array of wishlist items with product details
+          type: array
+          items:
+            $ref: '#/components/schemas/WishlistItemDto'
+      required:
+        - code
+        - data
+    ToggleWishlistDto:
+      type: object
+      properties:
+        productId:
+          type: number
+          description: Product ID to add/remove from wishlist
+          example: 1
+      required:
+        - productId
+    WishlistToggleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          type: object
+          properties:
+            added:
+              type: boolean
+              example: true
+              description: true if added, false if removed
+            message:
+              type: string
+              example: Product added to wishlist
+      required:
+        - code
+        - data
+    CreateSupplyPostDto:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Title of the supply request post
+          example: Need suppliers for electronic components
+        descriptionHtml:
+          type: string
+          description: Description in HTML format for rich text display
+          example: >-
+            <h1>Electronic Components Needed</h1><p>We are looking for suppliers
+            of <strong>Arduino boards</strong>, sensors, and LEDs.</p>
+        descriptionText:
+          type: string
+          description: Description in plain text format for search functionality
+          example: >-
+            Electronic Components Needed. We are looking for suppliers of
+            Arduino boards, sensors, and LEDs.
+      required:
+        - title
+        - descriptionHtml
+        - descriptionText
+    CreatedByUserDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        email:
+          type: string
+          example: admin@example.com
+        name:
+          type: object
+          example: Admin User
+          nullable: true
+      required:
+        - id
+        - email
+        - name
+    SupplyPostDto:
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        title:
+          type: string
+          example: Need suppliers for electronic components
+        descriptionHtml:
+          type: string
+          example: >-
+            <h1>Electronic Components Needed</h1><p>We are looking for
+            suppliers.</p>
+        descriptionText:
+          type: string
+          example: Electronic Components Needed. We are looking for suppliers.
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - CLOSED
+          example: ACTIVE
+        createdBy:
+          type: number
+          example: 1
+        createdByUser:
+          $ref: '#/components/schemas/CreatedByUserDto'
+        _count:
+          type: object
+          example: 5
+          description: Number of likes
+        isLiked:
+          type: boolean
+          example: false
+          description: Whether current user has liked this post
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - descriptionHtml
+        - descriptionText
+        - status
+        - createdBy
+        - createdByUser
+        - _count
+        - isLiked
+        - createdAt
+        - updatedAt
+    SupplyPostSingleResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/SupplyPostDto'
+      required:
+        - code
+        - data
+    SupplyPostListDataDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupplyPostDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationDto'
+      required:
+        - data
+        - pagination
+    SupplyPostListResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          $ref: '#/components/schemas/SupplyPostListDataDto'
+      required:
+        - code
+        - data
+    UpdateSupplyPostDto:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Title of the supply request post
+          example: Need suppliers for electronic components
+        descriptionHtml:
+          type: string
+          description: Description in HTML format for rich text display
+          example: >-
+            <h1>Electronic Components Needed</h1><p>We are looking for suppliers
+            of <strong>Arduino boards</strong>, sensors, and LEDs.</p>
+        descriptionText:
+          type: string
+          description: Description in plain text format for search functionality
+          example: >-
+            Electronic Components Needed. We are looking for suppliers of
+            Arduino boards, sensors, and LEDs.
+        status:
+          type: string
+          description: Post status - Admin can hide posts by setting to INACTIVE or CLOSED
+          enum:
+            - ACTIVE
+            - INACTIVE
+            - CLOSED
+          example: ACTIVE
+    ToggleLikeDto:
+      type: object
+      properties:
+        supplyPostId:
+          type: number
+          description: Supply post ID to like/unlike
+          example: 1
+      required:
+        - supplyPostId
+    ToggleLikeResponseDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        data:
+          type: object
+          properties:
+            liked:
+              type: boolean
+              example: true
+              description: true if liked, false if unliked
+            message:
+              type: string
+              example: Post liked successfully
+            totalLikes:
+              type: number
+              example: 6
+              description: Total number of likes after toggle
+      required:
+        - code
+        - data
